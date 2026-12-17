@@ -66,6 +66,28 @@ class ExtractionTests(unittest.TestCase):
         row = dialog("Ищу вариант", "Какой бюджет?", "6500", vertical="Services")
         self.assertEqual(decode([row], [0.23], True), ["6500"])
 
+    def test_service_quantity_and_budget(self):
+        row = dialog("Нужно 70 страниц. Я рассчитывал на 3500р", vertical="Services")
+        self.assertEqual(decode([row], [0.8, 0.16], True), ["3500р"])
+
+    def test_service_quote_and_own_offer(self):
+        row = dialog("В другом месте предлагают 8000. Могу заплатить 6500", vertical="Services")
+        self.assertEqual(decode([row], [0.64, 0.18], True), ["6500"])
+
+    def test_service_scheduled_time(self):
+        row = dialog("Завтра около 16.30", vertical="Services")
+        self.assertEqual(decode([row], [0.89], True), ["NONE"])
+
+    def test_service_budget_limits(self):
+        row = dialog("Бюджет на услугу от: 4000 Бюджет на услугу до: 5500", vertical="Services")
+        self.assertEqual(decode([row], [0.96, 0.72], True), ["5500"])
+        single = dialog("Бюджет на услугу от: 4000", vertical="Services")
+        self.assertEqual(decode([single], [0.96], True), ["4000"])
+
+    def test_service_question_about_inclusions(self):
+        row = dialog("Что входит в 1200 рублей?", vertical="Services")
+        self.assertEqual(decode([row], [0.64], True), ["NONE"])
+
     def test_csv(self):
         rows = [dialog("За 12,5к?", chat_id="007"), dialog("Торг?", chat_id="008")]
         with tempfile.TemporaryDirectory() as tmp:

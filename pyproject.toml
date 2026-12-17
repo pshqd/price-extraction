@@ -1,6 +1,6 @@
 [project]
 name = "price-extraction"
-version = "0.2.0"
+version = "0.3.0"
 description = "Extract the buyer's highest price from Russian dialogues"
 requires-python = ">=3.12,<3.13"
 dependencies = [

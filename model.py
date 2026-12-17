@@ -7,6 +7,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GroupKFold
 
 from negotiation import extra
+from services import signals
 
 
 def text_scores(texts, labels, groups):
@@ -27,7 +28,7 @@ def text_scores(texts, labels, groups):
 
 
 def predict(data, boundary, rows):
-    """Среднее трёх моделей. Метки после boundary не участвуют в обучении."""
+    """Общая оценка и поправка для услуг. Метки после boundary не участвуют в обучении."""
     keys, x, context, response, labels = data
     groups = [i for i, _ in keys if i < boundary]
     n = len(groups)
@@ -57,4 +58,28 @@ def predict(data, boundary, rows):
         )
         model.fit(features[:n], labels[:n])
         predictions.append(model.predict_proba(features[n:])[:, 1])
-    return np.mean(predictions, axis=0)
+    result = np.mean(predictions, axis=0)
+    # Маска относится к фрагментам, поэтому в одном чате может быть несколько строк.
+    mask = np.array([rows[i]["vertical"] == "Services" for i, _ in keys])
+    count = int(mask[:n].sum())
+    if mask[n:].any() and len(np.unique(labels[:n][mask[:n]])) == 2:
+        service_x = np.asarray(
+            [f for row in rows if row["vertical"] == "Services" for f in signals(row)],
+            dtype=np.float32,
+        )
+        if len(service_x) != mask.sum():
+            raise ValueError("Потеряны признаки услуг")
+        specialist = CatBoostClassifier(
+            depth=5,
+            iterations=300,
+            learning_rate=0.065,
+            l2_leaf_reg=4,
+            random_seed=31,
+            verbose=False,
+            thread_count=4,
+            allow_writing_files=False,
+        )
+        specialist.fit(service_x[:count], labels[:n][mask[:n]])
+        service_p = specialist.predict_proba(service_x[count:])[:, 1]
+        result[mask[n:]] = 0.75 * result[mask[n:]] + 0.25 * service_p
+    return result
