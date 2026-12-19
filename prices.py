@@ -102,3 +102,22 @@ def comparable(price):
         else:
             subtotal += UNITS.get(word, 0)
     return total + subtotal
+
+
+# Редкие написания, в которых пробел или точка разрывают сумму на два фрагмента.
+# Расширяем исходный срез только при выборе ответа, чтобы сохранить порядок признаков.
+EXTENDED = re.compile(
+    rf"(?:\d{{1,3}}(?:[’'.,] +\d{{3}})+(?:{SPACE}{UNIT})?"
+    rf"|\d+\.{SPACE}(?:тыс(?:яч)?|тр|т\.р)(?:\.{SPACE}руб)?"
+    rf"|\d+{SPACE}(?:млн|м)\.{SPACE}\d{{1,3}}{SPACE}(?:т|тыс)"
+    rf"|\d+ +мил(?:и{{2}}|и)он(?:а|ов)?)"
+    rf"(?!\w)",
+    re.IGNORECASE,
+)
+
+
+def display_price(text, start, end):
+    extended = EXTENDED.match(text, start)
+    if extended and extended.end() > end:
+        return extended[0]
+    return text[start:end]

@@ -83,3 +83,25 @@ def predict(data, boundary, rows):
         service_p = specialist.predict_proba(service_x[count:])[:, 1]
         result[mask[n:]] = 0.75 * result[mask[n:]] + 0.25 * service_p
     return result
+
+
+# Вес нейросети в смеси. Остальной вес приходится на ансамбль CatBoost.
+WEIGHTS = {"Goods": 0.35, "Transport": 0.35, "Realty": 0.35, "Services": 0.0}
+
+
+def blend(base, neural, verticals):
+    weights = np.array([WEIGHTS[v] for v in verticals])
+    if len(base) != len(neural) or len(base) != len(weights):
+        raise ValueError("Разное число оценок для фрагментов")
+    return (1 - weights) * base + weights * neural
+
+
+def ensemble(data, boundary, rows, device, model_dir):
+    base = predict(data, boundary, rows)
+    if device == "off":
+        return base
+    from neural import neural_scores
+
+    probs = neural_scores(rows, boundary, data[0], device, model_dir)
+    verticals = [rows[i]["vertical"] for i, _ in data[0] if i >= boundary]
+    return blend(base, probs, verticals)

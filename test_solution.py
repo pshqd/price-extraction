@@ -88,6 +88,82 @@ class ExtractionTests(unittest.TestCase):
         row = dialog("Что входит в 1200 рублей?", vertical="Services")
         self.assertEqual(decode([row], [0.64], True), ["NONE"])
 
+    def test_quantity_question(self):
+        for question, reply in [
+            ("Какой пробег?", "87000"),
+            ("Метраж какой?", "Около 60"),
+            ("Какое время удобно?", "16 получится?"),
+        ]:
+            row = dialog("Здравствуйте", question, reply, vertical="Services")
+            self.assertEqual(decode([row], [0.82], True), ["NONE"])
+
+    def test_service_rate(self):
+        row = dialog(
+            "Ищу перевозчика", "В какой бюджет хотите уложиться?", "250₽/кг", vertical="Services"
+        )
+        self.assertEqual(decode([row], [0.21], True), ["250₽"])
+
+    def test_budget_after_question(self):
+        row = dialog("Сделаете в понедельник? 3т. Бюджет.", vertical="Services")
+        self.assertEqual(decode([row], [0.18], True), ["3т"])
+
+    def test_duration(self):
+        row = dialog("Лет на 5 хватит?", vertical="Services")
+        self.assertEqual(decode([row], [0.62], True), ["NONE"])
+
+    def test_hypothetical_offer(self):
+        row = dialog("За 180 отдали бы?", vertical="Transport")
+        self.assertEqual(decode([row], [0.85], True), ["180"])
+
+    def test_price_repeat(self):
+        row = dialog("Здравствуйте", "Будет 22000", "Это 22 тысячи?", vertical="Realty")
+        self.assertEqual(decode([row], [0.73], True), ["NONE"])
+
+    def test_shipping_or_exchange(self):
+        rows = [
+            dialog("Доставка обычно не более 350р"),
+            dialog("Обмен?", "Сколько доплата?", "550", vertical="Transport"),
+        ]
+        self.assertEqual(decode(rows, [0.81, 0.65], True), ["NONE", "NONE"])
+        self.assertEqual(decode([dialog("С доставкой за 700 заберу")], [0.8], True), ["700"])
+
+    def test_extended_price(self):
+        for price in ["65. 000₽", "12' 000", "120.тыс", "2м.300т"]:
+            row = dialog("Могу за " + price + " взять")
+            n = len(list(spans(row["messages"][0]["text"])))
+            self.assertEqual(decode([row], [0.85] + [0.01] * (n - 1), True), [price])
+
+    def test_blending(self):
+        import numpy as np
+
+        from model import blend
+
+        result = blend(np.array([0.3, 0.3]), np.array([0.9, 0.9]), ["Goods", "Services"])
+        np.testing.assert_allclose(result, [0.51, 0.3])
+        with self.assertRaises(ValueError):
+            blend(np.array([0.5]), np.array([0.2, 0.3]), ["Services"])
+
+    def test_context_excludes_seller(self):
+        import importlib.util
+
+        if not importlib.util.find_spec("transformers"):
+            self.skipTest("Установите extra neural для проверки RuBERT")
+        from neural import contexts
+
+        row = dialog("Заберу за 700", "Нет, 900", "Тогда 800")
+        samples = list(contexts(row))
+        self.assertEqual([x[-1] for x in samples], ["700", "800"])
+        self.assertIn("продавец: нет, 900", samples[-1][1])
+        self.assertIn("продавец: нет, 900", samples[0][2])
+
+    def test_questions_about_goods(self):
+        items = [dialog("46 в наличии?"), dialog("900 за оба или за один?")]
+        self.assertEqual(decode(items, [0.65, 0.70, 0.01], True), ["NONE", "NONE"])
+
+    def test_market_estimate(self):
+        row = dialog("Рыночная цена 800, на руках есть 720", vertical="Transport")
+        self.assertEqual(decode([row], [0.8, 0.22], True), ["720"])
+
     def test_csv(self):
         rows = [dialog("За 12,5к?", chat_id="007"), dialog("Торг?", chat_id="008")]
         with tempfile.TemporaryDirectory() as tmp:

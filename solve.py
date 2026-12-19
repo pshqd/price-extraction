@@ -8,7 +8,7 @@ from pathlib import Path
 from sklearn.model_selection import train_test_split
 
 from features import VERTICALS, matrix
-from model import predict
+from model import ensemble
 from selection import THRESHOLD, choose
 
 
@@ -88,6 +88,15 @@ def main():
         metavar="SEED",
         help="Проверить на 25%% train без использования val и test и без записи CSV",
     )
+    parser.add_argument(
+        "--device",
+        choices=["cpu", "mps", "cuda", "off"],
+        default="cpu",
+        help="Устройство RuBERT. off пропускает нейросеть",
+    )
+    parser.add_argument(
+        "--model-dir", type=Path, help="Локальный каталог RuBERT-tiny2 для запуска без сети"
+    )
     args = parser.parse_args()
     paths = [args.data / f"{part}.csv" for part in ("train", "val", "test")]
     if args.output.resolve() in {p.resolve() for p in paths}:
@@ -121,7 +130,7 @@ def main():
         sum(r["target"] != "NONE" for r in val if r["target"]),
         flush=True,
     )
-    probabilities = predict(data, len(train), rows)
+    probabilities = ensemble(data, len(train), rows, args.device, args.model_dir)
     raw = decode(val + test, probabilities, False)
     final = decode(val + test, probabilities, True)
     print("Самый уверенный кандидат:")

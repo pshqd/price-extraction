@@ -6,3 +6,8 @@ __pycache__/
 catboost_info/
 .DS_Store
 .ruff_cache/
+*.safetensors
+*.pt
+*.npz
+*.npy
+*.pkl

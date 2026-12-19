@@ -4,8 +4,9 @@ import re
 from math import log10
 
 from features import clean
+from intent import refine
 from negotiation import relative
-from prices import comparable, spans
+from prices import comparable, display_price, spans
 from service_context import service_score
 
 THRESHOLD = {"Goods": 0.40, "Transport": 0.40, "Realty": 0.35, "Services": 0.30}
@@ -116,7 +117,8 @@ def choose(row, scores, adjust_scores=True):
                 score = adjust(raw, left, right, price, previous)
                 if row["vertical"] == "Services":
                     score = service_score(raw, score, left, right, price, previous)
-            offers.append((score, price))
+                score = refine(row["vertical"], raw, score, left, right, price, previous)
+            offers.append((score, display_price(s, a, b) if adjust_scores else price))
     best = max(offers, default=(0.0, "NONE"))[0]
     if not best:
         return 0.0, "NONE"

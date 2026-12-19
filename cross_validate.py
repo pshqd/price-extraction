@@ -5,12 +5,22 @@ from pathlib import Path
 
 from sklearn.model_selection import StratifiedKFold
 
-from solve import decode, evaluate, matrix, predict, read_rows
+from model import ensemble
+from solve import decode, evaluate, matrix, read_rows
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data", type=Path, required=True)
+    parser.add_argument(
+        "--device",
+        choices=["cpu", "mps", "cuda", "off"],
+        default="cpu",
+        help="Устройство RuBERT. off пропускает нейросеть",
+    )
+    parser.add_argument(
+        "--model-dir", type=Path, help="Локальный каталог RuBERT-tiny2 для запуска без сети"
+    )
     args = parser.parse_args()
     rows = read_rows(args.data / "train.csv")
     strata = [r["vertical"] + str(r["target"] != "NONE") for r in rows]
@@ -21,7 +31,7 @@ def main():
         fit = [rows[i] for i in train]
         check = [rows[i] for i in held]
         combined = fit + check
-        probs = predict(matrix(combined), len(fit), combined)
+        probs = ensemble(matrix(combined), len(fit), combined, args.device, args.model_dir)
         guesses = decode(check, probs, True)
         evaluate(check, guesses)
         for i, value in zip(held, guesses, strict=True):
